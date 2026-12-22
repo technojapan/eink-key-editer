@@ -289,6 +289,142 @@ select {
   justify-content: flex-end;
 }
 
+/* 編集タブ */
+.editor-tabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 2px solid #334155;
+  padding-bottom: 0;
+}
+
+.editor-tab {
+  flex: 1;
+  background: #0f172a;
+  color: var(--muted);
+  border: 1px solid #334155;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  padding: 9px 14px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.editor-tab:hover:not(.active) {
+  background: #172033;
+  color: #e2e8f0;
+}
+
+.editor-tab.active {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+}
+
+.tab-dot {
+  color: #fde047;
+  font-size: 0.72rem;
+  margin-left: 4px;
+}
+
+.tab-panel {
+  padding-top: 4px;
+}
+
+/* 文字編集カード */
+.text-editor-card {
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.text-editor-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.text-editor-header h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #e2e8f0;
+}
+
+.segmented-sm button {
+  padding: 4px 8px;
+  font-size: 0.76rem;
+}
+
+textarea {
+  width: 100%;
+  background: #1e293b;
+  color: var(--text);
+  border: 1px solid #475569;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  resize: vertical;
+}
+
+.checkbox-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.82rem;
+  color: #cbd5e1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.muted-note {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.swatch-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 2px solid #475569;
+  cursor: pointer;
+  padding: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.1s, border-color 0.1s;
+}
+
+.swatch:hover {
+  transform: scale(1.08);
+}
+
+.swatch.active {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45);
+}
+
+.swatch-none {
+  background: #1e293b;
+  color: #cbd5e1;
+}
+
 .action-row {
   display: flex;
   flex-wrap: wrap;
@@ -307,14 +443,72 @@ select {
   border-radius: 10px;
   padding: 14px;
   margin-top: 12px;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.progress-card.progress-refreshing {
+  background: #2e2006;
+  border-color: #eab308;
+}
+
+.progress-card.progress-refreshing .status-message {
+  color: #fef08a;
+  font-weight: 700;
+}
+
+.progress-card.progress-done {
+  background: #062b22;
+  border-color: #10b981;
+}
+
+.progress-card.progress-done .status-message {
+  color: #a7f3d0;
+  font-weight: 700;
 }
 
 .progress-header {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   font-size: 0.86rem;
   font-weight: 600;
   margin-bottom: 8px;
+}
+
+.progress-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2.5px solid rgba(148, 163, 184, 0.35);
+  border-top-color: #38bdf8;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+
+.progress-card.progress-refreshing .spinner {
+  border-color: rgba(250, 204, 21, 0.25);
+  border-top-color: #facc15;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes progress-stripes {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 28px 0;
+  }
 }
 
 .progress-track {
@@ -328,6 +522,18 @@ select {
   height: 100%;
   background: linear-gradient(90deg, var(--primary), var(--accent));
   transition: width 0.2s ease;
+}
+
+.progress-card.progress-refreshing .progress-fill {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #eab308 0px,
+    #eab308 10px,
+    #facc15 10px,
+    #facc15 20px
+  );
+  background-size: 28px 28px;
+  animation: progress-stripes 0.7s linear infinite;
 }
 
 .status-message {

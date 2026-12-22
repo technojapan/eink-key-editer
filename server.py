@@ -206,7 +206,7 @@ class TransferManager:
                     exchange=exchange_direct,
                     cancelled=self._cancel_event.is_set,
                     progress=lambda msg, cur, tot: self._update(
-                        message=f"[{mode_label}] {msg}", current=cur, total=tot
+                        message=msg, current=cur, total=tot
                     ),
                     packet_delay_ms=0 if is_mock else pkt_delay,
                     block_delay_ms=0 if is_mock else blk_delay,
@@ -220,7 +220,7 @@ class TransferManager:
                 state="done",
                 current=final_total,
                 total=final_total,
-                message="更新待ち終了候補。実物の表示を確認してください。",
+                message="書き換えが完了しました、キーホルダーをリーダーから離しても大丈夫です。",
                 error=None,
                 error_guide=None,
             )

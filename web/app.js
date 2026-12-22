@@ -24,6 +24,17 @@ const state = {
   contrast: 105,
   brightness: 100,
   quantizeMode: "floyd_steinberg",
+  dragTarget: "image", // image | text
+  text: "",
+  textFont: "sans-serif",
+  textBold: true,
+  textColorId: 0,      // 黒
+  textBgColorId: 1,    // 白帯 (null なら帯なし)
+  textAlign: "center", // left | center | right
+  textSize: 24,
+  textRotation: 0,
+  textX: 120,
+  textY: 195,
   latestColorIds: null, // Int32Array(57600) or null (exactモード不一致時)
   localServerAvailable: false,
   readerOk: false,
@@ -36,16 +47,46 @@ const state = {
 // DOM 参照
 const editCanvas = document.getElementById("editCanvas");
 const editCtx = editCanvas.getContext("2d", { willReadFrequently: true });
+const editCanvasLabel = document.getElementById("editCanvasLabel");
 const previewCanvas = document.getElementById("previewCanvas");
 const previewCtx = previewCanvas.getContext("2d");
 const modalPreviewCanvas = document.getElementById("modalPreviewCanvas");
 const modalPreviewCtx = modalPreviewCanvas.getContext("2d");
+
+// 文字オーバーレイ用オフスクリーンキャンバス（6色スナップ用）
+const textLayerCanvas = document.createElement("canvas");
+textLayerCanvas.width = SIDE;
+textLayerCanvas.height = SIDE;
+const textLayerCtx = textLayerCanvas.getContext("2d", { willReadFrequently: true });
+
+const editorTabs = document.getElementById("editorTabs");
+const tabPanelImage = document.getElementById("tabPanelImage");
+const tabPanelText = document.getElementById("tabPanelText");
+const textTabDot = document.getElementById("textTabDot");
+
+const dragTargetGroup = document.getElementById("dragTargetGroup");
+const textInput = document.getElementById("textInput");
+const textFont = document.getElementById("textFont");
+const fontLoadStatus = document.getElementById("fontLoadStatus");
+const textBold = document.getElementById("textBold");
+const textColorSwatches = document.getElementById("textColorSwatches");
+const textBgSwatches = document.getElementById("textBgSwatches");
+const textAlignGroup = document.getElementById("textAlignGroup");
+const textSizeRange = document.getElementById("textSizeRange");
+const textSizeVal = document.getElementById("textSizeVal");
+const textRotRange = document.getElementById("textRotRange");
+const textRotVal = document.getElementById("textRotVal");
+const textXRange = document.getElementById("textXRange");
+const textYRange = document.getElementById("textYRange");
+const textPosVal = document.getElementById("textPosVal");
 
 const fileInput = document.getElementById("fileInput");
 const dropZone = document.getElementById("dropZone");
 const fitModeGroup = document.getElementById("fitModeGroup");
 const zoomRange = document.getElementById("zoomRange");
 const zoomVal = document.getElementById("zoomVal");
+const rotRange = document.getElementById("rotRange");
+const rotVal = document.getElementById("rotVal");
 const satRange = document.getElementById("satRange");
 const satVal = document.getElementById("satVal");
 const conRange = document.getElementById("conRange");
@@ -74,6 +115,8 @@ const errorGuideRaw = document.getElementById("errorGuideRaw");
 const btnProbe = document.getElementById("btnProbe");
 const btnTransfer = document.getElementById("btnTransfer");
 const btnCancel = document.getElementById("btnCancel");
+const progressCard = document.getElementById("progressCard");
+const transferSpinner = document.getElementById("transferSpinner");
 const transferStateLabel = document.getElementById("transferStateLabel");
 const transferPercent = document.getElementById("transferPercent");
 const progressBar = document.getElementById("progressBar");
@@ -142,6 +185,101 @@ function createSampleCanvas() {
   return c;
 }
 
+function paletteById(id) {
+  return PALETTE.find((p) => p.id === id) || PALETTE[0];
+}
+
+function drawTextOverlay(ctx, layerType) {
+  // layerType: "both" | "bg" | "fg"
+  const rawText = state.text;
+  if (!rawText || rawText.trim() === "") return;
+
+  const lines = rawText.replace(/\r\n/g, "\n").split("\n");
+  const fontSize = state.textSize;
+  const lineHeight = Math.round(fontSize * 1.28);
+  const padX = Math.max(4, Math.round(fontSize * 0.25));
+  const padY = Math.max(2, Math.round(fontSize * 0.14));
+  const weight = state.textBold ? "bold " : "";
+  const fg = paletteById(state.textColorId);
+  const bg = state.textBgColorId !== null ? paletteById(state.textBgColorId) : null;
+
+  ctx.save();
+  ctx.translate(state.textX, state.textY);
+  ctx.rotate((state.textRotation * Math.PI) / 180);
+  ctx.font = `${weight}${fontSize}px ${state.textFont}`;
+  ctx.textAlign = state.textAlign;
+  ctx.textBaseline = "middle";
+
+  const totalHeight = lineHeight * lines.length;
+  const startY = -totalHeight / 2 + lineHeight / 2;
+
+  if ((layerType === "both" || layerType === "bg") && bg) {
+    ctx.fillStyle = `rgb(${bg.r},${bg.g},${bg.b})`;
+    lines.forEach((line, idx) => {
+      if (line === "") return;
+      const metrics = ctx.measureText(line);
+      const w = metrics.width;
+      let rectX = -w / 2;
+      if (state.textAlign === "left") rectX = 0;
+      else if (state.textAlign === "right") rectX = -w;
+      const cy = startY + idx * lineHeight;
+      ctx.fillRect(
+        rectX - padX,
+        cy - fontSize / 2 - padY,
+        w + padX * 2,
+        fontSize + padY * 2
+      );
+    });
+  }
+
+  if (layerType === "both" || layerType === "fg") {
+    ctx.fillStyle = `rgb(${fg.r},${fg.g},${fg.b})`;
+    lines.forEach((line, idx) => {
+      if (line === "") return;
+      const cy = startY + idx * lineHeight;
+      ctx.fillText(line, 0, cy);
+    });
+  }
+
+  ctx.restore();
+}
+
+function applySharpTextToSixColor(colorIds, outData) {
+  if (!state.text || state.text.trim() === "") return;
+
+  // 1. 行の帯を厳密6色で上書き
+  if (state.textBgColorId !== null) {
+    const bg = paletteById(state.textBgColorId);
+    textLayerCtx.clearRect(0, 0, SIDE, SIDE);
+    drawTextOverlay(textLayerCtx, "bg");
+    const bgPixels = textLayerCtx.getImageData(0, 0, SIDE, SIDE).data;
+    for (let i = 0; i < SIDE * SIDE; i++) {
+      if (bgPixels[i * 4 + 3] >= 128) {
+        colorIds[i] = bg.id;
+        outData[i * 4] = bg.r;
+        outData[i * 4 + 1] = bg.g;
+        outData[i * 4 + 2] = bg.b;
+        outData[i * 4 + 3] = 255;
+      }
+    }
+  }
+
+  // 2. 文字を厳密6色で上書き（細字も掠れにくい閾値 100）
+  const fg = paletteById(state.textColorId);
+  textLayerCtx.clearRect(0, 0, SIDE, SIDE);
+  drawTextOverlay(textLayerCtx, "fg");
+  const fgPixels = textLayerCtx.getImageData(0, 0, SIDE, SIDE).data;
+  for (let i = 0; i < SIDE * SIDE; i++) {
+    if (fgPixels[i * 4 + 3] >= 100) {
+      colorIds[i] = fg.id;
+      outData[i * 4] = fg.r;
+      outData[i * 4 + 1] = fg.g;
+      outData[i * 4 + 2] = fg.b;
+      outData[i * 4 + 3] = 255;
+    }
+  }
+}
+
 function renderAll() {
   if (!state.sourceImage) return;
 
@@ -156,23 +294,25 @@ function renderAll() {
 
   const srcW = state.sourceImage.width;
   const srcH = state.sourceImage.height;
-  const rotated = state.rotation % 180 !== 0;
-  const effW = rotated ? srcH : srcW;
-  const effH = rotated ? srcW : srcH;
+  const rad = (state.rotation * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(rad));
+  const sin = Math.abs(Math.sin(rad));
 
   let drawW = SIDE;
   let drawH = SIDE;
   if (state.fitMode === "cover") {
-    const scale = Math.max(SIDE / effW, SIDE / effH) * state.zoom;
+    const scale = Math.max(SIDE / srcW, SIDE / srcH) * state.zoom;
     drawW = srcW * scale;
     drawH = srcH * scale;
   } else if (state.fitMode === "contain") {
+    const effW = srcW * cos + srcH * sin;
+    const effH = srcW * sin + srcH * cos;
     const scale = Math.min(SIDE / effW, SIDE / effH) * state.zoom;
     drawW = srcW * scale;
     drawH = srcH * scale;
   } else {
-    drawW = (rotated ? SIDE : SIDE) * state.zoom;
-    drawH = (rotated ? SIDE : SIDE) * state.zoom;
+    drawW = SIDE * state.zoom;
+    drawH = SIDE * state.zoom;
   }
 
   editCtx.drawImage(state.sourceImage, -drawW / 2, -drawH / 2, drawW, drawH);
@@ -211,14 +351,16 @@ function renderAll() {
         outData[i * 4 + 3] = 255;
       }
     }
-    previewCtx.putImageData(outImg, 0, 0);
     if (invalidCount > 0) {
       state.latestColorIds = null;
       quantizeWarning.textContent = `6色以外の画素が ${invalidCount} 個あります。一般画像はディザリングまたは最近傍を選んでください。`;
       quantizeWarning.classList.remove("hidden");
     } else {
+      applySharpTextToSixColor(colorIds, outData);
+      previewCtx.putImageData(outImg, 0, 0);
       state.latestColorIds = colorIds;
     }
+    drawTextOverlay(editCtx, "both");
     updateTransferButtonState();
     return;
   }
@@ -293,7 +435,9 @@ function renderAll() {
     }
   }
 
+  applySharpTextToSixColor(colorIds, outData);
   previewCtx.putImageData(outImg, 0, 0);
+  drawTextOverlay(editCtx, "both");
   state.latestColorIds = colorIds;
   updateTransferButtonState();
 }
@@ -340,6 +484,15 @@ function hideErrorGuide() {
 
 document.getElementById("btnCloseErrorGuide").addEventListener("click", hideErrorGuide);
 
+function setRotation(deg) {
+  let normalized = ((deg + 180) % 360 + 360) % 360 - 180;
+  if (normalized === -180 && deg > 0) normalized = 180;
+  state.rotation = normalized;
+  rotRange.value = String(normalized);
+  rotVal.textContent = `${normalized > 0 ? "+" : ""}${normalized}°`;
+  renderAll();
+}
+
 function loadImageFile(file) {
   if (!file || !file.type.startsWith("image/")) return;
   const url = URL.createObjectURL(file);
@@ -350,10 +503,9 @@ function loadImageFile(file) {
     state.panX = 0;
     state.panY = 0;
     state.zoom = 1.0;
-    state.rotation = 0;
     zoomRange.value = "100";
     zoomVal.textContent = "100%";
-    renderAll();
+    setRotation(0);
   };
   img.src = url;
 }
@@ -393,15 +545,30 @@ editCanvas.addEventListener("pointerdown", (e) => {
   dragging = true;
   dragStartX = e.clientX;
   dragStartY = e.clientY;
-  panStartX = state.panX;
-  panStartY = state.panY;
+  if (state.dragTarget === "text") {
+    panStartX = state.textX;
+    panStartY = state.textY;
+  } else {
+    panStartX = state.panX;
+    panStartY = state.panY;
+  }
   editCanvas.setPointerCapture(e.pointerId);
 });
 
 editCanvas.addEventListener("pointermove", (e) => {
   if (!dragging) return;
-  state.panX = panStartX + (e.clientX - dragStartX);
-  state.panY = panStartY + (e.clientY - dragStartY);
+  const dx = e.clientX - dragStartX;
+  const dy = e.clientY - dragStartY;
+  if (state.dragTarget === "text") {
+    state.textX = Math.max(0, Math.min(SIDE, Math.round(panStartX + dx)));
+    state.textY = Math.max(0, Math.min(SIDE, Math.round(panStartY + dy)));
+    textXRange.value = String(state.textX);
+    textYRange.value = String(state.textY);
+    textPosVal.textContent = `${state.textX}, ${state.textY}`;
+  } else {
+    state.panX = panStartX + dx;
+    state.panY = panStartY + dy;
+  }
   renderAll();
 });
 
@@ -463,19 +630,29 @@ quantizeMode.addEventListener("change", () => {
   renderAll();
 });
 
-document.getElementById("btnRotate").addEventListener("click", () => {
-  state.rotation = (state.rotation + 90) % 360;
-  renderAll();
+rotRange.addEventListener("input", () => {
+  setRotation(Number(rotRange.value));
+});
+
+document.getElementById("btnRotLeft").addEventListener("click", () => {
+  setRotation(state.rotation - 90);
+});
+
+document.getElementById("btnRotZero").addEventListener("click", () => {
+  setRotation(0);
+});
+
+document.getElementById("btnRotRight").addEventListener("click", () => {
+  setRotation(state.rotation + 90);
 });
 
 document.getElementById("btnResetCrop").addEventListener("click", () => {
   state.panX = 0;
   state.panY = 0;
   state.zoom = 1.0;
-  state.rotation = 0;
   zoomRange.value = "100";
   zoomVal.textContent = "100%";
-  renderAll();
+  setRotation(0);
 });
 
 document.getElementById("btnPresetVivid").addEventListener("click", () => {
@@ -509,10 +686,9 @@ document.getElementById("btnSample").addEventListener("click", () => {
   state.panX = 0;
   state.panY = 0;
   state.zoom = 1.0;
-  state.rotation = 0;
   zoomRange.value = "100";
   zoomVal.textContent = "100%";
-  renderAll();
+  setRotation(0);
 });
 
 document.getElementById("btnDownloadPng").addEventListener("click", () => {
@@ -520,6 +696,163 @@ document.getElementById("btnDownloadPng").addEventListener("click", () => {
   link.download = "eink-key-240x240-6color.png";
   link.href = previewCanvas.toDataURL("image/png");
   link.click();
+});
+
+function setDragTarget(target) {
+  state.dragTarget = target;
+  dragTargetGroup.querySelectorAll("button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.drag === target);
+  });
+  editCanvasLabel.textContent =
+    target === "text"
+      ? "編集（ドラッグで文字移動 / ホイールで画像拡大縮小）"
+      : "編集（ドラッグで画像移動 / ホイールで拡大縮小）";
+}
+
+function updateTextTabIndicator() {
+  const hasText = Boolean(state.text && state.text.trim() !== "");
+  textTabDot.classList.toggle("hidden", !hasText);
+}
+
+editorTabs.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-tab]");
+  if (!btn) return;
+  const tab = btn.dataset.tab;
+  editorTabs.querySelectorAll("button").forEach((b) => {
+    const active = b.dataset.tab === tab;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-selected", String(active));
+  });
+  tabPanelImage.classList.toggle("hidden", tab !== "image");
+  tabPanelText.classList.toggle("hidden", tab !== "text");
+  setDragTarget(tab === "text" ? "text" : "image");
+});
+
+// --- 文字編集イベント ---
+dragTargetGroup.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-drag]");
+  if (!btn) return;
+  setDragTarget(btn.dataset.drag);
+});
+
+textInput.addEventListener("input", () => {
+  state.text = textInput.value;
+  updateTextTabIndicator();
+  renderAll();
+});
+
+textFont.addEventListener("change", () => {
+  state.textFont = textFont.value;
+  renderAll();
+});
+
+textBold.addEventListener("change", () => {
+  state.textBold = textBold.checked;
+  renderAll();
+});
+
+document.getElementById("btnLoadFonts").addEventListener("click", async () => {
+  if (typeof window.queryLocalFonts !== "function") {
+    fontLoadStatus.textContent = "（このブラウザはPCフォント自動読込に未対応です）";
+    return;
+  }
+  fontLoadStatus.textContent = "読み込み中...";
+  try {
+    const fonts = await window.queryLocalFonts();
+    const families = Array.from(new Set(fonts.map((f) => f.family))).sort((a, b) =>
+      a.localeCompare(b, "ja")
+    );
+    const current = textFont.value;
+    // 既存のカスタムグループがあれば差し替え
+    const oldGroup = textFont.querySelector("optgroup[data-local-fonts]");
+    if (oldGroup) oldGroup.remove();
+    const group = document.createElement("optgroup");
+    group.label = `PCのインストール済みフォント (${families.length}件)`;
+    group.dataset.localFonts = "1";
+    families.forEach((fam) => {
+      const opt = document.createElement("option");
+      opt.value = `"${fam.replace(/"/g, '\\"')}", sans-serif`;
+      opt.textContent = fam;
+      group.appendChild(opt);
+    });
+    textFont.appendChild(group);
+    textFont.value = current;
+    fontLoadStatus.textContent = `（${families.length}件のフォントを読込済）`;
+  } catch (err) {
+    fontLoadStatus.textContent = "（権限が拒否されたか読み込みに失敗しました）";
+  }
+});
+
+textColorSwatches.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-color]");
+  if (!btn) return;
+  textColorSwatches.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  state.textColorId = Number(btn.dataset.color);
+  renderAll();
+});
+
+textBgSwatches.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-bg]");
+  if (!btn) return;
+  textBgSwatches.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  state.textBgColorId = btn.dataset.bg === "none" ? null : Number(btn.dataset.bg);
+  renderAll();
+});
+
+textAlignGroup.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-align]");
+  if (!btn) return;
+  textAlignGroup.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  state.textAlign = btn.dataset.align;
+  renderAll();
+});
+
+textSizeRange.addEventListener("input", () => {
+  state.textSize = Number(textSizeRange.value);
+  textSizeVal.textContent = `${state.textSize}px`;
+  renderAll();
+});
+
+textRotRange.addEventListener("input", () => {
+  state.textRotation = Number(textRotRange.value);
+  textRotVal.textContent = `${state.textRotation > 0 ? "+" : ""}${state.textRotation}°`;
+  renderAll();
+});
+
+document.getElementById("btnTextRotZero").addEventListener("click", () => {
+  state.textRotation = 0;
+  textRotRange.value = "0";
+  textRotVal.textContent = "0°";
+  renderAll();
+});
+
+function updateTextPosFromSliders() {
+  state.textX = Number(textXRange.value);
+  state.textY = Number(textYRange.value);
+  textPosVal.textContent = `${state.textX}, ${state.textY}`;
+  renderAll();
+}
+
+textXRange.addEventListener("input", updateTextPosFromSliders);
+textYRange.addEventListener("input", updateTextPosFromSliders);
+
+document.getElementById("btnTextPosReset").addEventListener("click", () => {
+  state.textX = 120;
+  state.textY = 120;
+  textXRange.value = "120";
+  textYRange.value = "120";
+  textPosVal.textContent = "120, 120";
+  renderAll();
+});
+
+document.getElementById("btnClearText").addEventListener("click", () => {
+  state.text = "";
+  textInput.value = "";
+  updateTextTabIndicator();
+  renderAll();
 });
 
 // --- ローカルサーバー通信 ---
@@ -703,6 +1036,8 @@ document.getElementById("btnModalConfirm").addEventListener("click", async () =>
   btnCancel.classList.remove("hidden");
   updateTransferButtonState();
   transferStateLabel.textContent = "転送開始中...";
+  transferSpinner.classList.remove("hidden");
+  progressCard.classList.remove("progress-refreshing", "progress-done");
   progressBar.style.width = "0%";
   transferPercent.textContent = "0%";
   appendLog(`転送開始: ${readerSelect.value}`);
@@ -725,6 +1060,7 @@ document.getElementById("btnModalConfirm").addEventListener("click", async () =>
   } catch (err) {
     state.transferring = false;
     btnCancel.classList.add("hidden");
+    transferSpinner.classList.add("hidden");
     transferStateLabel.textContent = "エラー";
     const errMsg = String(err.message || err);
     transferMessage.textContent = errMsg;
@@ -756,18 +1092,30 @@ function startPollingTransfer() {
       transferMessage.textContent = st.message || "";
 
       if (st.state === "running") {
-        transferStateLabel.textContent = "転送中";
+        transferSpinner.classList.remove("hidden");
+        if (pct >= 99) {
+          transferStateLabel.textContent = "画像書き換え中（触らないでください）";
+          progressCard.classList.add("progress-refreshing");
+          progressCard.classList.remove("progress-done");
+        } else {
+          transferStateLabel.textContent = "転送中";
+          progressCard.classList.remove("progress-refreshing", "progress-done");
+        }
       } else {
         clearInterval(state.pollTimer);
         state.pollTimer = null;
         state.transferring = false;
         btnCancel.classList.add("hidden");
+        transferSpinner.classList.add("hidden");
         if (st.state === "done") {
-          transferStateLabel.textContent = "完了（実画面を確認）";
+          transferStateLabel.textContent = "書き換え完了";
+          progressCard.classList.remove("progress-refreshing");
+          progressCard.classList.add("progress-done");
           hideErrorGuide();
           appendLog(`転送完了: ${st.message}`);
         } else {
           transferStateLabel.textContent = "停止 / エラー";
+          progressCard.classList.remove("progress-refreshing", "progress-done");
           appendLog(`転送停止: ${st.error || st.message}`);
           showErrorGuide(st.error_guide, st.error || st.message);
         }
@@ -779,6 +1127,7 @@ function startPollingTransfer() {
       state.pollTimer = null;
       state.transferring = false;
       btnCancel.classList.add("hidden");
+      transferSpinner.classList.add("hidden");
       updateTransferButtonState();
     }
   }, 200);

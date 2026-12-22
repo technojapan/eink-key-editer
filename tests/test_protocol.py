@@ -254,7 +254,7 @@ class TestEinkyProtocol(unittest.TestCase):
         self.assertEqual(budgets[0], 150000)
         self.assertEqual(budgets[130], 87000)
         self.assertEqual(budgets[131], 86250)
-        self.assertIn("実画面を確認してください", messages[-1])
+        self.assertIn("書き換えが完了しました", messages[-1])
 
 
 if __name__ == "__main__":

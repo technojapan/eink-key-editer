@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>E-Ink key editer v1.0.1 | E-Ink スマート・キーホルダー 画像編集＆NFC転送ツール</title>
-  <link rel="stylesheet" href="style.css?v=1.0.1" />
+  <title>E-Ink key editer v1.0.2 | E-Ink スマート・キーホルダー 画像編集＆NFC転送ツール</title>
+  <link rel="stylesheet" href="style.css?v=1.0.2" />
 </head>
 <body>
   <header class="app-header">
     <div class="header-title">
       <h1>E-Ink key editer</h1>
-      <span class="version-badge">v1.0.1</span>
+      <span class="version-badge">v1.0.2</span>
       <span class="badge">240×240 / 6色 E-Ink</span>
     </div>
     <div id="serverModeBadge" class="mode-badge mode-checking">ローカル接続を確認中...</div>
@@ -32,7 +32,7 @@
 
       <div id="dropZone" class="canvas-stage">
         <div class="canvas-box">
-          <div class="canvas-label">編集（ドラッグで移動 / ホイールで拡大縮小）</div>
+          <div class="canvas-label" id="editCanvasLabel">編集（ドラッグで画像移動 / ホイールで拡大縮小）</div>
           <canvas id="editCanvas" width="240" height="240"></canvas>
         </div>
         <div class="canvas-box">
@@ -42,57 +42,178 @@
         <div id="dropOverlay" class="drop-overlay">ここに画像をドロップ</div>
       </div>
 
-      <div class="controls-grid">
-        <div class="control-group">
-          <label>配置モード</label>
-          <div class="segmented" id="fitModeGroup">
-            <button type="button" data-fit="cover" class="active">トリミング</button>
-            <button type="button" data-fit="contain">全体(余白)</button>
-            <button type="button" data-fit="stretch">引き伸ばし</button>
+      <!-- 編集タブ切替 -->
+      <div class="editor-tabs" id="editorTabs" role="tablist">
+        <button type="button" class="editor-tab active" data-tab="image" role="tab" aria-selected="true">
+          画像編集
+        </button>
+        <button type="button" class="editor-tab" data-tab="text" role="tab" aria-selected="false">
+          文字入力 <span id="textTabDot" class="tab-dot hidden">●</span>
+        </button>
+      </div>
+
+      <!-- タブ1: 画像編集 -->
+      <div id="tabPanelImage" class="tab-panel">
+        <div class="controls-grid">
+          <div class="control-group">
+            <label>配置モード</label>
+            <div class="segmented" id="fitModeGroup">
+              <button type="button" data-fit="cover" class="active">トリミング</button>
+              <button type="button" data-fit="contain">全体(余白)</button>
+              <button type="button" data-fit="stretch">引き伸ばし</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label>ズーム <span id="zoomVal">100%</span></label>
+            <div class="inline-row">
+              <input type="range" id="zoomRange" min="100" max="500" value="100" />
+              <button type="button" id="btnResetCrop" class="btn btn-small">位置リセット</button>
+            </div>
+          </div>
+
+          <div class="control-group full-width">
+            <label>回転（自由角度） <span id="rotVal">0°</span></label>
+            <div class="inline-row">
+              <input type="range" id="rotRange" min="-180" max="180" value="0" step="1" />
+              <button type="button" id="btnRotLeft" class="btn btn-small">-90°</button>
+              <button type="button" id="btnRotZero" class="btn btn-small">0°</button>
+              <button type="button" id="btnRotRight" class="btn btn-small">+90°</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label>彩度（E-ink向け補正） <span id="satVal">120%</span></label>
+            <input type="range" id="satRange" min="0" max="250" value="120" />
+          </div>
+
+          <div class="control-group">
+            <label>コントラスト <span id="conVal">105%</span></label>
+            <input type="range" id="conRange" min="50" max="200" value="105" />
+          </div>
+
+          <div class="control-group">
+            <label>明るさ <span id="briVal">100%</span></label>
+            <input type="range" id="briRange" min="50" max="150" value="100" />
+          </div>
+
+          <div class="control-group">
+            <label>色調プリセット</label>
+            <div class="inline-row">
+              <button type="button" id="btnPresetVivid" class="btn btn-small">E-ink鮮やか</button>
+              <button type="button" id="btnPresetNeutral" class="btn btn-small">原画そのまま</button>
+            </div>
+          </div>
+
+          <div class="control-group full-width">
+            <label>6色変換アルゴリズム</label>
+            <select id="quantizeMode">
+              <option value="floyd_steinberg" selected>Floyd-Steinberg ディザリング（写真・イラスト標準）</option>
+              <option value="atkinson">Atkinson ディザリング（くっきり・コントラスト高め）</option>
+              <option value="nearest">最近傍（ディザなし・ドット絵/ロゴ向け）</option>
+              <option value="exact">減色OFF（準備済み6色PNG専用・近似なし）</option>
+            </select>
+            <div id="quantizeWarning" class="warning-text hidden"></div>
           </div>
         </div>
+      </div>
 
-        <div class="control-group">
-          <label>ズーム <span id="zoomVal">100%</span></label>
-          <div class="inline-row">
-            <input type="range" id="zoomRange" min="100" max="500" value="100" />
-            <button type="button" id="btnRotate" class="btn btn-small">90°回転</button>
-            <button type="button" id="btnResetCrop" class="btn btn-small">位置リセット</button>
+      <!-- タブ2: 文字入力 -->
+      <div id="tabPanelText" class="tab-panel hidden">
+        <div class="text-editor-card">
+          <div class="text-editor-header">
+            <span class="muted-note">キャンバスをドラッグして文字位置を直接動かせます</span>
+            <div class="inline-row">
+              <div class="segmented segmented-sm" id="dragTargetGroup">
+                <button type="button" data-drag="image">画像移動</button>
+                <button type="button" data-drag="text" class="active">文字移動</button>
+              </div>
+              <button type="button" id="btnClearText" class="btn btn-small">文字クリア</button>
+            </div>
           </div>
-        </div>
 
-        <div class="control-group">
-          <label>彩度（E-ink向け補正） <span id="satVal">120%</span></label>
-          <input type="range" id="satRange" min="0" max="250" value="120" />
-        </div>
+          <div class="controls-grid">
+            <div class="control-group full-width">
+              <label for="textInput">テキスト（改行で複数行OK）</label>
+              <textarea id="textInput" rows="2" placeholder="ここに入力した文字が画像の上に表示されます"></textarea>
+            </div>
 
-        <div class="control-group">
-          <label>コントラスト <span id="conVal">105%</span></label>
-          <input type="range" id="conRange" min="50" max="200" value="105" />
-        </div>
+            <div class="control-group full-width">
+              <label for="textFont">フォント <span id="fontLoadStatus" class="muted-note"></span></label>
+              <div class="inline-row">
+                <select id="textFont" style="flex: 1;">
+                  <option value="sans-serif">ゴシック（標準）</option>
+                  <option value="serif">明朝（標準）</option>
+                  <option value="'Yu Gothic UI', 'Yu Gothic', 'Hiragino Sans', sans-serif">游ゴシック / ヒラギノ角ゴ</option>
+                  <option value="'Meiryo', 'Hiragino Kaku Gothic ProN', sans-serif">メイリオ / ヒラギノ</option>
+                  <option value="'MS PGothic', 'Hiragino Sans', sans-serif">MS Pゴシック</option>
+                  <option value="'Yu Mincho', 'Hiragino Mincho ProN', serif">游明朝 / ヒラギノ明朝</option>
+                  <option value="monospace">等幅フォント</option>
+                </select>
+                <button type="button" id="btnLoadFonts" class="btn btn-small">PCフォント読込</button>
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="textBold" checked />
+                  太字
+                </label>
+              </div>
+            </div>
 
-        <div class="control-group">
-          <label>明るさ <span id="briVal">100%</span></label>
-          <input type="range" id="briRange" min="50" max="150" value="100" />
-        </div>
+            <div class="control-group">
+              <label>文字色（E-Ink 6色）</label>
+              <div class="swatch-row" id="textColorSwatches">
+                <button type="button" class="swatch active" data-color="0" style="background:#000000" title="黒"></button>
+                <button type="button" class="swatch" data-color="1" style="background:#ffffff" title="白"></button>
+                <button type="button" class="swatch" data-color="2" style="background:#ff0000" title="赤"></button>
+                <button type="button" class="swatch" data-color="3" style="background:#ffff00" title="黄"></button>
+                <button type="button" class="swatch" data-color="5" style="background:#00a040" title="緑"></button>
+                <button type="button" class="swatch" data-color="7" style="background:#0050ff" title="青"></button>
+              </div>
+            </div>
 
-        <div class="control-group">
-          <label>色調プリセット</label>
-          <div class="inline-row">
-            <button type="button" id="btnPresetVivid" class="btn btn-small">E-ink鮮やか</button>
-            <button type="button" id="btnPresetNeutral" class="btn btn-small">原画そのまま</button>
+            <div class="control-group">
+              <label>行の背景色（帯）</label>
+              <div class="swatch-row" id="textBgSwatches">
+                <button type="button" class="swatch swatch-none" data-bg="none" title="帯なし">無</button>
+                <button type="button" class="swatch" data-bg="0" style="background:#000000" title="黒帯"></button>
+                <button type="button" class="swatch active" data-bg="1" style="background:#ffffff" title="白帯"></button>
+                <button type="button" class="swatch" data-bg="2" style="background:#ff0000" title="赤帯"></button>
+                <button type="button" class="swatch" data-bg="3" style="background:#ffff00" title="黄帯"></button>
+                <button type="button" class="swatch" data-bg="5" style="background:#00a040" title="緑帯"></button>
+                <button type="button" class="swatch" data-bg="7" style="background:#0050ff" title="青帯"></button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label>揃え</label>
+              <div class="segmented" id="textAlignGroup">
+                <button type="button" data-align="left">左揃え</button>
+                <button type="button" data-align="center" class="active">中央揃え</button>
+                <button type="button" data-align="right">右揃え</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label>文字サイズ <span id="textSizeVal">24px</span></label>
+              <input type="range" id="textSizeRange" min="10" max="72" value="24" />
+            </div>
+
+            <div class="control-group">
+              <label>文字の回転 <span id="textRotVal">0°</span></label>
+              <div class="inline-row">
+                <input type="range" id="textRotRange" min="-180" max="180" value="0" />
+                <button type="button" id="btnTextRotZero" class="btn btn-small">0°</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label>位置 (X / Y) <span id="textPosVal">120, 195</span></label>
+              <div class="inline-row">
+                <input type="range" id="textXRange" min="0" max="240" value="120" title="横位置 X" />
+                <input type="range" id="textYRange" min="0" max="240" value="195" title="縦位置 Y" />
+                <button type="button" id="btnTextPosReset" class="btn btn-small">中央</button>
+              </div>
+            </div>
           </div>
-        </div>
-
-        <div class="control-group full-width">
-          <label>6色変換アルゴリズム</label>
-          <select id="quantizeMode">
-            <option value="floyd_steinberg" selected>Floyd-Steinberg ディザリング（写真・イラスト標準）</option>
-            <option value="atkinson">Atkinson ディザリング（くっきり・コントラスト高め）</option>
-            <option value="nearest">最近傍（ディザなし・ドット絵/ロゴ向け）</option>
-            <option value="exact">減色OFF（準備済み6色PNG専用・近似なし）</option>
-          </select>
-          <div id="quantizeWarning" class="warning-text hidden"></div>
         </div>
       </div>
 
@@ -191,9 +312,12 @@
           </details>
         </div>
 
-        <div class="progress-card">
+        <div id="progressCard" class="progress-card">
           <div class="progress-header">
-            <span id="transferStateLabel">待機中</span>
+            <span class="progress-title-wrap">
+              <span id="transferSpinner" class="spinner hidden" aria-hidden="true"></span>
+              <span id="transferStateLabel">待機中</span>
+            </span>
             <span id="transferPercent">0%</span>
           </div>
           <div class="progress-track">
@@ -248,6 +372,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=1.0.1"></script>
+  <script src="app.js?v=1.0.2"></script>
 </body>
 </html>

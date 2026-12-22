@@ -143,7 +143,11 @@ def run_transfer(
         require_ack(refresh_resp, "更新要求")
 
     poll_start = now_ms()
-    progress("更新状態を待っています（書き換え完了まで動かさないでください）", total_packets + 1, total_packets + 2)
+    progress(
+        "今キーホルダーの画像書き換え中です。点滅しているのは正常な動作です。完了まで絶対に触らないでください",
+        total_packets + 1,
+        total_packets + 2,
+    )
     wait_for(INITIAL_POLL_WAIT_MS)
     poll_6f_errors = 0
     while True:
@@ -157,4 +161,8 @@ def run_transfer(
         poll_6f_errors = 0
         wait_for(POLL_INTERVAL_MS)
     check_active()
-    progress("更新待ち終了候補。実画面を確認してください", total_packets + 2, total_packets + 2)
+    progress(
+        "書き換えが完了しました、キーホルダーをリーダーから離しても大丈夫です。",
+        total_packets + 2,
+        total_packets + 2,
+    )
