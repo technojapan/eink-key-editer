@@ -305,6 +305,7 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
                     HTTPStatus.OK,
                     {
                         "busy": False,
+                        "mock": True,
                         "reader_ok": True,
                         "reader_detail": "仮想リーダー（テスト用）を選択中",
                         "tag_ok": True,
@@ -320,6 +321,7 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
                     HTTPStatus.OK,
                     {
                         "busy": False,
+                        "mock": False,
                         "reader_ok": False,
                         "reader_detail": "NFCリーダーが見つかりません（RC-S300をPC本体のUSBに直挿ししてください）",
                         "tag_ok": False,
@@ -336,6 +338,7 @@ class AppRequestHandler(SimpleHTTPRequestHandler):
                 HTTPStatus.OK,
                 {
                     "busy": False,
+                    "mock": False,
                     "reader_ok": bool(card["reader_ok"]),
                     "reader_detail": target if card["reader_ok"] else card["detail"],
                     "tag_ok": bool(card["tag_ok"]),

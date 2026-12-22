@@ -420,6 +420,12 @@ pre {
   border: 1px solid #10b981;
 }
 
+.ready-demo {
+  background: #713f12;
+  color: #fef08a;
+  border: 1px solid #eab308;
+}
+
 .ready-ng {
   background: #334155;
   color: #cbd5e1;
@@ -438,19 +444,25 @@ pre {
 }
 
 .status-pill {
-  flex: 0 0 44px;
+  flex: 0 0 74px;
   text-align: center;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 800;
-  padding: 3px 0;
+  padding: 3px 4px;
   border-radius: 6px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   margin-top: 2px;
+  white-space: nowrap;
 }
 
 .pill-ok {
   background: #059669;
   color: #ffffff;
+}
+
+.pill-demo {
+  background: #eab308;
+  color: #1e293b;
 }
 
 .pill-ng {

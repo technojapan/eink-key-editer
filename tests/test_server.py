@@ -47,6 +47,7 @@ class TestLocalServer(unittest.TestCase):
         with urllib.request.urlopen(f"{self.base_url}/api/preflight?{q}") as resp:
             self.assertEqual(resp.status, 200)
             pre = json.loads(resp.read().decode("utf-8"))
+        self.assertTrue(pre["mock"])
         self.assertTrue(pre["reader_ok"])
         self.assertTrue(pre["tag_ok"])
 

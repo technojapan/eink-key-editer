@@ -530,14 +530,23 @@ function appendLog(text) {
 
 function applyPreflightUI(data) {
   if (data.busy) return;
+  const isMock = Boolean(data.mock);
   state.readerOk = Boolean(data.reader_ok);
   state.tagOk = Boolean(data.tag_ok);
 
-  readerStatusBadge.textContent = state.readerOk ? "OK" : "NG";
-  readerStatusBadge.className = `status-pill ${state.readerOk ? "pill-ok" : "pill-ng"}`;
+  if (isMock && state.readerOk) {
+    readerStatusBadge.textContent = "DEMO OK";
+    readerStatusBadge.className = "status-pill pill-demo";
+  } else {
+    readerStatusBadge.textContent = state.readerOk ? "OK" : "NG";
+    readerStatusBadge.className = `status-pill ${state.readerOk ? "pill-ok" : "pill-ng"}`;
+  }
   readerStatusDetail.textContent = data.reader_detail || "";
 
-  if (state.tagOk) {
+  if (isMock && state.tagOk) {
+    tagStatusBadge.textContent = "DEMO OK";
+    tagStatusBadge.className = "status-pill pill-demo";
+  } else if (state.tagOk) {
     tagStatusBadge.textContent = "OK";
     tagStatusBadge.className = "status-pill pill-ok";
   } else if (data.tag_status === "mute") {
@@ -549,7 +558,10 @@ function applyPreflightUI(data) {
   }
   tagStatusDetail.textContent = data.tag_detail || "";
 
-  if (state.readerOk && state.tagOk) {
+  if (isMock && state.readerOk && state.tagOk) {
+    preflightReadyBadge.textContent = "DEMO OK";
+    preflightReadyBadge.className = "ready-pill ready-demo";
+  } else if (state.readerOk && state.tagOk) {
     preflightReadyBadge.textContent = "転送できます";
     preflightReadyBadge.className = "ready-pill ready-ok";
   } else {
