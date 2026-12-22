@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-Ink key editer | E-Ink スマート・キーホルダー 画像編集＆NFC転送ツール</title>
+  <link rel="stylesheet" href="style.css?v=3" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-title">
+      <h1>E-Ink key editer</h1>
+      <span class="badge">240×240 / 6色 E-Ink</span>
+    </div>
+    <div id="serverModeBadge" class="mode-badge mode-checking">ローカル接続を確認中...</div>
+  </header>
+
+  <main class="workspace">
+    <!-- 左パネル: 画像読み込み & 編集 -->
+    <section class="panel editor-panel">
+      <div class="panel-header">
+        <h2>1. 画像の選択・編集</h2>
+        <div class="header-actions">
+          <label class="btn btn-primary file-btn">
+            画像を選ぶ
+            <input type="file" id="fileInput" accept="image/*" hidden />
+          </label>
+          <button type="button" id="btnSample" class="btn btn-secondary">テスト画像</button>
+        </div>
+      </div>
+
+      <div id="dropZone" class="canvas-stage">
+        <div class="canvas-box">
+          <div class="canvas-label">編集（ドラッグで移動 / ホイールで拡大縮小）</div>
+          <canvas id="editCanvas" width="240" height="240"></canvas>
+        </div>
+        <div class="canvas-box">
+          <div class="canvas-label">6色プレビュー（240×240）</div>
+          <canvas id="previewCanvas" width="240" height="240"></canvas>
+        </div>
+        <div id="dropOverlay" class="drop-overlay">ここに画像をドロップ</div>
+      </div>
+
+      <div class="controls-grid">
+        <div class="control-group">
+          <label>配置モード</label>
+          <div class="segmented" id="fitModeGroup">
+            <button type="button" data-fit="cover" class="active">トリミング</button>
+            <button type="button" data-fit="contain">全体(余白)</button>
+            <button type="button" data-fit="stretch">引き伸ばし</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label>ズーム <span id="zoomVal">100%</span></label>
+          <div class="inline-row">
+            <input type="range" id="zoomRange" min="100" max="500" value="100" />
+            <button type="button" id="btnRotate" class="btn btn-small">90°回転</button>
+            <button type="button" id="btnResetCrop" class="btn btn-small">位置リセット</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label>彩度（E-ink向け補正） <span id="satVal">120%</span></label>
+          <input type="range" id="satRange" min="0" max="250" value="120" />
+        </div>
+
+        <div class="control-group">
+          <label>コントラスト <span id="conVal">105%</span></label>
+          <input type="range" id="conRange" min="50" max="200" value="105" />
+        </div>
+
+        <div class="control-group">
+          <label>明るさ <span id="briVal">100%</span></label>
+          <input type="range" id="briRange" min="50" max="150" value="100" />
+        </div>
+
+        <div class="control-group">
+          <label>色調プリセット</label>
+          <div class="inline-row">
+            <button type="button" id="btnPresetVivid" class="btn btn-small">E-ink鮮やか</button>
+            <button type="button" id="btnPresetNeutral" class="btn btn-small">原画そのまま</button>
+          </div>
+        </div>
+
+        <div class="control-group full-width">
+          <label>6色変換アルゴリズム</label>
+          <select id="quantizeMode">
+            <option value="floyd_steinberg" selected>Floyd-Steinberg ディザリング（写真・イラスト標準）</option>
+            <option value="atkinson">Atkinson ディザリング（くっきり・コントラスト高め）</option>
+            <option value="nearest">最近傍（ディザなし・ドット絵/ロゴ向け）</option>
+            <option value="exact">減色OFF（準備済み6色PNG専用・近似なし）</option>
+          </select>
+          <div id="quantizeWarning" class="warning-text hidden"></div>
+        </div>
+      </div>
+
+      <div class="export-bar">
+        <button type="button" id="btnDownloadPng" class="btn btn-secondary">
+          6色PNGを保存（240×240）
+        </button>
+      </div>
+    </section>
+
+    <!-- 右パネル: NFCリーダー & 転送 -->
+    <section class="panel transfer-panel">
+      <div class="panel-header">
+        <h2>2. NFCリーダーへ転送</h2>
+        <button type="button" id="btnRefreshReaders" class="btn btn-small">リーダー再検出</button>
+      </div>
+
+      <div id="webOnlyNotice" class="info-box hidden">
+        <strong>Web編集モードで動作中</strong>
+        <p>
+          ブラウザ単体（GitHub Pages等）ではWindowsのNFCリーダーへ直接アクセスできません。
+          編集した画像は左の「6色PNGを保存」で書き出せます。PCから直接転送するにはローカルの <code>server.py</code>（または配布用exe）を起動してください。
+        </p>
+      </div>
+
+      <div id="localTransferArea">
+        <!-- 転送前チェック -->
+        <div class="preflight-card">
+          <div class="preflight-header">
+            <span class="preflight-title">転送前チェック（自動更新）</span>
+            <span id="preflightReadyBadge" class="ready-pill ready-ng">準備待ち</span>
+          </div>
+          <div class="preflight-list">
+            <div class="preflight-row">
+              <span id="readerStatusBadge" class="status-pill pill-ng">NG</span>
+              <div class="preflight-text">
+                <div class="preflight-label">NFCリーダー認識</div>
+                <div id="readerStatusDetail" class="preflight-detail">確認中...</div>
+              </div>
+            </div>
+            <div class="preflight-row">
+              <span id="tagStatusBadge" class="status-pill pill-ng">NG</span>
+              <div class="preflight-text">
+                <div class="preflight-label">キーホルダー認識</div>
+                <div id="tagStatusDetail" class="preflight-detail">確認中...</div>
+              </div>
+            </div>
+          </div>
+          <div class="placement-hint">
+            <img src="assets/placement-guide.jpg" alt="キーホルダーはリーダーの下にあわせて置いてください" class="placement-thumb" />
+            <div class="placement-hint-text">
+              <strong>置き方のコツ</strong>
+              <p>キーホルダーはリーダーの下にあわせて置いてください。転送完了まで動かさないでください。</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="control-group" style="margin-top: 12px;">
+          <label for="readerSelect">使用するNFCリーダー</label>
+          <select id="readerSelect"></select>
+        </div>
+
+        <div class="control-group" style="margin-top: 10px;">
+          <label for="transferProfile">転送安定化モード（250B固定 / RC-S300向け）</label>
+          <select id="transferProfile">
+            <option value="fast_retry_250" selected>高速＋ブロック待ち（パケット0ms / ブロック100ms・推奨）</option>
+            <option value="standard_250">標準モード（パケット10ms / ブロック120ms）</option>
+            <option value="slow_250">低速モード（パケット25ms / ブロック180ms）</option>
+          </select>
+        </div>
+
+        <div class="action-row">
+          <button type="button" id="btnTransfer" class="btn btn-accent">
+            キーホルダーへ転送する
+          </button>
+          <button type="button" id="btnProbe" class="btn btn-secondary">
+            詳細チェック（モデル確認）
+          </button>
+          <button type="button" id="btnCancel" class="btn btn-danger hidden">
+            転送を中止
+          </button>
+        </div>
+
+        <!-- エラー時のやり直しガイド -->
+        <div id="errorGuideCard" class="error-guide-card hidden">
+          <div class="error-guide-header">
+            <strong id="errorGuideTitle">エラーが発生しました</strong>
+            <button type="button" id="btnCloseErrorGuide" class="btn-icon" aria-label="閉じる">✕</button>
+          </div>
+          <p id="errorGuideCause" class="error-guide-cause"></p>
+          <div class="error-guide-steps-title">もう一回やるときの手順：</div>
+          <ol id="errorGuideSteps" class="error-guide-steps"></ol>
+          <details class="error-guide-raw">
+            <summary>技術詳細（エラー原文）</summary>
+            <code id="errorGuideRaw"></code>
+          </details>
+        </div>
+
+        <div class="progress-card">
+          <div class="progress-header">
+            <span id="transferStateLabel">待機中</span>
+            <span id="transferPercent">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="progressBar" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <p id="transferMessage" class="status-message">
+            上のチェックがどちらも「OK」になったら「キーホルダーへ転送する」を押してください。
+          </p>
+        </div>
+
+        <div class="probe-card">
+          <h3>動作ログ（識別子 C1 は自動マスク）</h3>
+          <pre id="logOutput">準備完了。実機がない場合は [MOCK] リーダーで全手順をテストできます。</pre>
+        </div>
+      </div>
+
+      <div class="notes-box">
+        <h3>使用上の注意</h3>
+        <ul>
+          <li>対象機種: E-Ink スマート・キーホルダー（1.54インチ・240×240・6色モデル）。</li>
+          <li>キーホルダーはリーダーの下にあわせて置き、画面リフレッシュ完了まで動かさないでください。</li>
+          <li>PC本体のUSBポートへの直挿しを推奨します（USBハブでは給電不足になる場合があります）。</li>
+          <li>元表示のバックアップ・復元機能はありません。</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <!-- 転送前確認モーダル -->
+  <div id="confirmModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <h3>キーホルダーへの書き込み確認</h3>
+      <p>以下の設定で画像を転送します。現在の表示は上書きされます（復元不可）。</p>
+      <div class="modal-preview">
+        <canvas id="modalPreviewCanvas" width="140" height="140"></canvas>
+        <div class="modal-meta">
+          <div><strong>送信先:</strong> <span id="modalReaderName"></span></div>
+          <div><strong>変換方式:</strong> <span id="modalQuantizeName"></span></div>
+        </div>
+      </div>
+      <div class="modal-placement">
+        <img src="assets/placement-guide.jpg" alt="キーホルダーはリーダーの下にあわせて置いてください" class="modal-placement-img" />
+        <div class="modal-placement-text">
+          <p class="modal-tip">キーホルダーはリーダーの下にあわせて置いてください</p>
+          <p class="modal-subtip">転送完了（約35秒）までそのまま動かさずにお待ちください。</p>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="btnModalCancel" class="btn btn-secondary">キャンセル</button>
+        <button type="button" id="btnModalConfirm" class="btn btn-accent">転送を実行</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=3"></script>
+</body>
+</html>
