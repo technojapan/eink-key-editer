@@ -100,5 +100,11 @@ git push origin v1.0.0
 * 転送を実行するとキーホルダーの現在の表示は上書きされます（元の画像のバックアップ・復元機能はありません）。
 * 所有または操作権限のあるデバイスに対してのみ、自己責任でご利用ください。
 
+## 参考・謝辞
+本ツールの NFC 通信プロトコル実装および検証設計は、以下の公開記事・オープンソース実装の知見を参考にしています。公開してくださった開発者の皆さまに感謝いたします。
+
+* showyou 氏: [E-inkキーホルダー用オレオレAndroidアプリを作った(AIが)](https://zenn.dev/showyou/articles/c68324219fe8b5) / [GitHub リポジトリ](https://github.com/showyou/irotag)（MIT License）
+* redphx 氏: [redphx/dithr](https://github.com/redphx/dithr)
+
 ## ライセンス
 MIT License（詳細は [LICENSE](LICENSE) を参照してください）。
