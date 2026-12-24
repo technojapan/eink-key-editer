@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>E-Ink key editer v1.0.2 取扱説明書</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 13mm 14mm;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Yu Gothic UI", "Meiryo", "Hiragino Sans", sans-serif;
+      color: #1e293b;
+      font-size: 9.8pt;
+      line-height: 1.55;
+      background: #ffffff;
+    }
+
+    .page {
+      page-break-after: always;
+      position: relative;
+      min-height: 266mm;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .page:last-child {
+      page-break-after: auto;
+    }
+
+    .page-footer {
+      margin-top: auto;
+      padding-top: 6px;
+      border-top: 1px solid #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      font-size: 8pt;
+      color: #64748b;
+    }
+
+    /* 表紙ヘッダー */
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #ffffff;
+      border-radius: 12px;
+      padding: 20px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 18px;
+      margin-bottom: 14px;
+    }
+
+    .hero-text h1 {
+      margin: 0 0 6px;
+      font-size: 22pt;
+      letter-spacing: 0.02em;
+    }
+
+    .hero-badges {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 8.5pt;
+      font-weight: 700;
+    }
+
+    .pill-ver { background: #38bdf8; color: #0f172a; }
+    .pill-sub { background: rgba(255, 255, 255, 0.16); color: #f8fafc; border: 1px solid rgba(255,255,255,0.3); }
+
+    .hero-desc {
+      margin: 0;
+      font-size: 9.8pt;
+      color: #e2e8f0;
+    }
+
+    .hero-photo {
+      width: 112px;
+      height: 112px;
+      object-fit: cover;
+      object-position: center 75%;
+      border-radius: 10px;
+      border: 2px solid #93c5fd;
+      flex-shrink: 0;
+    }
+
+    h2 {
+      margin: 12px 0 8px;
+      font-size: 13pt;
+      color: #0f172a;
+      border-left: 5px solid #2563eb;
+      padding-left: 10px;
+      line-height: 1.3;
+    }
+
+    h3 {
+      margin: 10px 0 5px;
+      font-size: 10.5pt;
+      color: #1e3a8a;
+    }
+
+    p {
+      margin: 4px 0 8px;
+    }
+
+    ul, ol {
+      margin: 4px 0 8px;
+      padding-left: 20px;
+    }
+
+    li {
+      margin-bottom: 3px;
+    }
+
+    /* 3ステップ図解 */
+    .flow-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 8px 0 12px;
+    }
+
+    .flow-card {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+
+    .flow-num {
+      display: inline-block;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 8.5pt;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 999px;
+      margin-bottom: 5px;
+    }
+
+    .flow-title {
+      font-weight: 700;
+      font-size: 10pt;
+      color: #0f172a;
+      margin-bottom: 3px;
+    }
+
+    .flow-desc {
+      font-size: 8.5pt;
+      color: #475569;
+      margin: 0;
+    }
+
+    /* ボックス類 */
+    .box {
+      border-radius: 10px;
+      padding: 11px 14px;
+      margin: 8px 0 10px;
+    }
+
+    .box-info {
+      background: #eff6ff;
+      border: 1px solid #93c5fd;
+    }
+
+    .box-warn {
+      background: #fffbeb;
+      border: 1.5px solid #f59e0b;
+    }
+
+    .box-danger {
+      background: #fef2f2;
+      border: 1.5px solid #ef4444;
+    }
+
+    .box-ok {
+      background: #ecfdf5;
+      border: 1.5px solid #10b981;
+    }
+
+    .box-title {
+      font-weight: 800;
+      font-size: 9.8pt;
+      margin-bottom: 4px;
+    }
+
+    .box-danger .box-title { color: #b91c1c; }
+    .box-warn .box-title { color: #b45309; }
+    .box-ok .box-title { color: #047857; }
+    .box-info .box-title { color: #1d4ed8; }
+
+    /* 2カラム */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+
+    .two-col-wide {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .img-frame {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #f8fafc;
+      text-align: center;
+      padding: 6px;
+    }
+
+    .img-frame img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+      border-radius: 4px;
+    }
+
+    .img-caption {
+      font-size: 8.2pt;
+      color: #475569;
+      margin-top: 5px;
+    }
+
+    /* ステータスバッジ見本 */
+    .badge-sample {
+      display: inline-block;
+      padding: 1px 8px;
+      border-radius: 5px;
+      font-size: 8.2pt;
+      font-weight: 800;
+      vertical-align: middle;
+    }
+
+    .b-ok { background: #059669; color: #ffffff; }
+    .b-ng { background: #dc2626; color: #ffffff; }
+    .b-demo { background: #eab308; color: #1e293b; }
+
+    /* Mac 図解ステップ */
+    .mac-steps {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 9pt;
+    }
+
+    .mac-step-item {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      margin-bottom: 6px;
+    }
+
+    .mac-step-item:last-child { margin-bottom: 0; }
+
+    .step-circle {
+      flex: 0 0 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #1e3a8a;
+      color: #ffffff;
+      font-size: 8pt;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }
+
+    /* テーブル */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 6px 0 10px;
+      font-size: 8.9pt;
+    }
+
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #f1f5f9;
+      color: #0f172a;
+      font-weight: 700;
+    }
+
+    .kbd {
+      display: inline-block;
+      background: #f1f5f9;
+      border: 1px solid #94a3b8;
+      border-radius: 4px;
+      padding: 0 5px;
+      font-family: Consolas, monospace;
+      font-size: 8.5pt;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= PAGE 1: 表紙・はじめに ================= -->
+  <section class="page">
+    <div class="hero">
+      <div class="hero-text">
+        <div class="hero-badges">
+          <span class="pill pill-ver">v1.0.2 取扱説明書</span>
+          <span class="pill pill-sub">Windows / macOS 対応</span>
+          <span class="pill pill-sub">無料配布版</span>
+        </div>
+        <h1>E-Ink key editer</h1>
+        <p class="hero-desc">
+          「6色E-Inkスマートキーホルダー」の画像を、パソコン（Windows / Mac）で自由に編集・文字入れして、NFCリーダーからそのまま書き換えできるツールです。
+        </p>
+      </div>
+      <img src="assets/placement-guide.jpg" alt="6色E-Inkスマートキーホルダー" class="hero-photo" />
+    </div>
+
+    <h2>このアプリでできること</h2>
+    <div class="flow-grid">
+      <div class="flow-card">
+        <div class="flow-num">STEP 1</div>
+        <div class="flow-title">画像を選ぶ</div>
+        <p class="flow-desc">パソコンの写真やイラスト（PNG / JPEG 等）をドラッグ＆ドロップで読み込みます。</p>
+      </div>
+      <div class="flow-card">
+        <div class="flow-num">STEP 2</div>
+        <div class="flow-title">編集＆文字入れ</div>
+        <p class="flow-desc">トリミング・自由角度回転・彩度調整や、PCフォントでの文字＆帯入れができます。</p>
+      </div>
+      <div class="flow-card">
+        <div class="flow-num">STEP 3</div>
+        <div class="flow-title">置いて転送！</div>
+        <p class="flow-desc">パソリにキーホルダーを置いてボタンを押すだけ。約35秒で書き換わります。</p>
+      </div>
+    </div>
+
+    <h2>準備するもの</h2>
+    <table>
+      <tr>
+        <th style="width: 30%;">項目</th>
+        <th>必要な環境・機器</th>
+      </tr>
+      <tr>
+        <td><strong>対象のキーホルダー</strong></td>
+        <td>
+          <strong>6色E-Inkスマートキーホルダー</strong>（販売：XYZA社 / 1.54インチ・240×240・6色モデル）<br />
+          ※ 秋葉原「家電のケンちゃん」やオンラインストア、Amazon 等で販売されている製品です。
+        </td>
+      </tr>
+      <tr>
+        <td><strong>USB NFCリーダー</strong></td>
+        <td>
+          <strong>Sony PaSoRi（パソリ）RC-S300</strong>（動作確認済み）<br />
+          ※ 特別なドライバの入れ替えは不要です（マイナンバーカード読み取り等と共存できます）。<br />
+          ※ RC-S300 以外のリーダーでは動作検証を行っていません。
+        </td>
+      </tr>
+      <tr>
+        <td><strong>パソコン</strong></td>
+        <td>
+          <strong>Windows 10 / 11</strong>、または <strong>Mac（Apple Silicon：M1 / M2 / M3 / M4 等）</strong><br />
+          ※ 外部サーバーへの通信やアカウント登録は一切不要です。すべてパソコン内で完結します。
+        </td>
+      </tr>
+    </table>
+
+    <div class="box box-danger">
+      <div class="box-title">はじめに必ずお読みください（非公式アプリ・自己責任について）</div>
+      <ul>
+        <li>本ツールは個人が作成した<strong>非公式の勝手アプリ</strong>であり、メーカー・販売元（XYZA社）および販売店（家電のケンちゃん等）とは<strong>一切関係ありません</strong>。</li>
+        <li>本ツールの利用によって発生したいかなる不具合・故障・損害についても、メーカーおよび販売店のサポート・保証対象外となります。<strong>すべて利用者の自己責任でご利用ください</strong>（本ツールに関してメーカーや販売店へのお問い合わせはお控えください）。</li>
+        <li>本ツールの開発にあたって、メーカー公式アプリの解析（リバースエンジニアリング等）は一切行っていません。</li>
+        <li>転送するとキーホルダーの現在の表示は上書きされます（元の画像のバックアップ・復元機能はありません）。</li>
+      </ul>
+    </div>
+
+    <div class="page-footer">
+      <span>E-Ink key editer v1.0.2 取扱説明書</span>
+      <span>1 / 5</span>
+    </div>
+  </section>
+
+  <!-- ================= PAGE 2: 初回起動のしかた ================= -->
+  <section class="page">
+    <h2>1. アプリの起動方法（初回だけ出る警告画面について）</h2>
+    <p>
+      本ツールは個人開発の無料アプリのため、初めて起動するときに Windows や Mac のセキュリティ警告画面が表示されます。以下の手順で開いてください（2回目以降はそのまま起動します）。
+    </p>
+
+    <h3>Windows の場合（E-Ink-key-editer-windows.exe）</h3>
+    <div class="two-col-wide">
+      <div>
+        <ol>
+          <li>ダウンロードした <strong><span class="kbd">E-Ink-key-editer-windows.exe</span></strong> をダブルクリックします。</li>
+          <li>右のような青い画面<strong>「Windows によって PC が保護されました」</strong>が表示されます。</li>
+          <li>画面内の<strong>「詳細情報」</strong>をクリックすると、右下に<strong>「実行」</strong>ボタンが現れます。</li>
+          <li><strong>「実行」</strong>をクリックすると、黒いウィンドウが開き、数秒後に自動でブラウザに操作画面が表示されます。</li>
+        </ol>
+        <div class="box box-info" style="margin-top: 8px;">
+          <div class="box-title">終了するとき</div>
+          アプリを使い終わったら、ブラウザのタブと、一緒に開いた黒いウィンドウを「✕」で閉じてください。
+        </div>
+      </div>
+      <div class="img-frame">
+        <img src="assets/smartscreen.png" alt="Windows SmartScreen 警告画面" style="max-height: 215px;" />
+        <div class="img-caption">「詳細情報」→「実行」で起動できます</div>
+      </div>
+    </div>
+
+    <h3 style="margin-top: 14px;">Mac の場合（E-Ink-key-editer-macos-arm64.zip）</h3>
+    <div class="mac-steps">
+      <div class="mac-step-item">
+        <span class="step-circle">1</span>
+        <div>ダウンロードした <strong><span class="kbd">E-Ink-key-editer-macos-arm64.zip</span></strong> をダブルクリックして解凍します。</div>
+      </div>
+      <div class="mac-step-item">
+        <span class="step-circle">2</span>
+        <div>出てきた <strong><span class="kbd">E-Ink key editer.app</span></strong> をダブルクリックして起動します（必要に応じて「アプリケーション」フォルダへ移動してもOKです）。</div>
+      </div>
+      <div class="mac-step-item">
+        <span class="step-circle">3</span>
+        <div>
+          「開発元を検証できないため開けません」と出た場合は、ダイアログを閉じてから：<br />
+          Mac 左上の <strong>りんごマーク →「システム設定」→「プライバシーとセキュリティ」</strong> を開き、下の方に表示される「E-Ink key editer はブロックされました」の横にある <strong>「このまま開く」</strong> をクリックしてください。
+        </div>
+      </div>
+      <div class="mac-step-item">
+        <span class="step-circle">4</span>
+        <div>起動すると自動でブラウザに操作画面が開きます。終了するときは Dock のアイコンを右クリックして「終了」してください。</div>
+      </div>
+    </div>
+
+    <div class="box box-warn" style="margin-top: 10px;">
+      <div class="box-title">ウイルス対策ソフトが反応した場合</div>
+      Python 製の単体アプリ（PyInstaller形式）は、まれにセキュリティソフトに誤検知されることがあります。本ツールは外部通信を一切行わない安全なローカルツールで、ソースコードも GitHub で公開しています。
+    </div>
+
+    <div class="page-footer">
+      <span>E-Ink key editer v1.0.2 取扱説明書</span>
+      <span>2 / 5</span>
+    </div>
+  </section>
+
+  <!-- ================= PAGE 3: 準備とキーホルダーの置き方 ================= -->
+  <section class="page">
+    <h2>2. リーダー接続とキーホルダーの置き方（重要！）</h2>
+    <p>
+      6色E-Inkスマートキーホルダーは<strong>電池不要（NFCリーダーからの電波給電）</strong>で動いています。安定して書き換えるために、以下の2点を必ず守ってください。
+    </p>
+
+    <div class="two-col-wide" style="margin-top: 10px;">
+      <div>
+        <div class="box box-info">
+          <div class="box-title">ポイント①：PC本体のUSBポートに直接つなぐ</div>
+          USBハブやモニター裏のUSBポート経由だと電力が不足し、転送の途中で止まりやすくなります。<strong>パソコン本体のUSBポートへ直挿し</strong>してください。
+        </div>
+
+        <div class="box box-warn">
+          <div class="box-title">ポイント②：リーダーの「下」にあわせて置く</div>
+          PaSoRi RC-S300 の場合、右の写真のように<strong>キーホルダーとリーダーの下端をあわせて置く</strong>のが一番安定します。<br />
+          ※ 金属製の机やノートPC本体の上にリーダーを直接置くと電波が不安定になることがあります。下に本やノートを1冊敷くと改善します。
+        </div>
+
+        <h3>画面の「転送前チェック」を確認する</h3>
+        <p>画面右上の「転送前チェック」は 1.5秒ごとに自動更新されます：</p>
+        <ul>
+          <li><span class="badge-sample b-ok">OK</span> <strong>NFCリーダー認識</strong> ＆ <strong>キーホルダー認識</strong> が両方緑の「OK」になれば準備完了！</li>
+          <li><span class="badge-sample b-ng">NG</span> 赤い「NG」のときは、USB接続や置き位置を確認してください。</li>
+          <li><span class="badge-sample b-demo">DEMO OK</span> リーダー欄で <code>[MOCK]</code> を選ぶと、実機がなくてもテスト動作を試せます。</li>
+        </ul>
+      </div>
+
+      <div class="img-frame">
+        <img src="assets/placement-guide.jpg" alt="キーホルダーはリーダーの下にあわせて置いてください" style="max-height: 360px;" />
+        <div class="img-caption"><strong>PaSoRi RC-S300 のおすすめ配置</strong><br />キーホルダーの下端とリーダーの下端を揃えます</div>
+      </div>
+    </div>
+
+    <div class="page-footer">
+      <span>E-Ink key editer v1.0.2 取扱説明書</span>
+      <span>3 / 5</span>
+    </div>
+  </section>
+
+  <!-- ================= PAGE 4: 画像編集・文字入れ・転送 ================= -->
+  <section class="page">
+    <h2>3. 画像の編集・文字入れ ＆ キーホルダーへ転送</h2>
+
+    <div class="img-frame" style="margin-bottom: 10px;">
+      <img src="assets/ui-main.png" alt="E-Ink key editer 操作画面" style="max-height: 315px;" />
+      <div class="img-caption">操作画面の全体（左側：画像の編集＆文字入れ ／ 右側：NFCリーダー確認＆転送）</div>
+    </div>
+
+    <div class="two-col">
+      <div>
+        <h3>画像の編集（左側パネル）</h3>
+        <ol>
+          <li><strong>画像を選ぶ</strong>：右上の「画像を選ぶ」ボタン、または黒い枠の中へ画像ファイルをドラッグ＆ドロップします（PNG / JPEG / WebP 等）。</li>
+          <li><strong>「画像編集」タブ</strong>：
+            <ul>
+              <li>左キャンバスをドラッグで移動、マウスホイールで拡大縮小できます。</li>
+              <li><strong>回転スライダー</strong>で <code>-180°〜+180°</code> の自由な角度に調整できます。</li>
+              <li>E-Inkは発色が少し淡いため、<strong>「E-ink鮮やか」</strong>ボタンや彩度スライダーを上げると綺麗に映ります。</li>
+            </ul>
+          </li>
+          <li><strong>「文字入力」タブ</strong>：
+            <ul>
+              <li>複数行の文字入れ、文字色（6色）、行の帯色（白帯に黒文字など）、左/中央/右揃え、サイズ・回転が設定できます。</li>
+              <li>Chrome / Edge なら「PCフォント読込」でパソコンに入っているフォントを使えます。</li>
+              <li>「文字入力」タブを開いている間は、キャンバスをドラッグして文字の位置を直接動かせます。</li>
+            </ul>
+          </li>
+        </ol>
+      </div>
+
+      <div>
+        <h3>キーホルダーへ転送する（右側パネル）</h3>
+        <ol>
+          <li>右上の「転送前チェック」が両方 <span class="badge-sample b-ok">OK</span> になっていることを確認します。</li>
+          <li><strong>「キーホルダーへ転送する」</strong>ボタンを押し、確認画面でプレビューを見て<strong>「転送を実行」</strong>を押します。</li>
+          <li>0% → 99% まで画像データの送信が進みます（約5〜10秒）。</li>
+        </ol>
+
+        <div class="box box-warn" style="margin-top: 6px;">
+          <div class="box-title">99% になったとき（絶対に触らないで！）</div>
+          99% に達すると画面が黄色く強調され、キーホルダーの画面が白・黒・赤・黄・緑・青に激しく点滅し始めます。<br />
+          <strong>点滅は正常な書き換え動作です。100% になるまで（約15〜25秒）絶対に触らずお待ちください！</strong>
+        </div>
+
+        <div class="box box-ok" style="margin-top: 6px;">
+          <div class="box-title">100% になったら完了！</div>
+          緑枠で「書き換えが完了しました、キーホルダーをリーダーから離しても大丈夫です。」と出たら完了です。リーダーから外して実物をご確認ください。
+        </div>
+      </div>
+    </div>
+
+    <div class="page-footer">
+      <span>E-Ink key editer v1.0.2 取扱説明書</span>
+      <span>4 / 5</span>
+    </div>
+  </section>
+
+  <!-- ================= PAGE 5: トラブル対処・免責・クレジット ================= -->
+  <section class="page">
+    <h2>4. うまくいかないとき（よくあるトラブルと対処）</h2>
+    <p>
+      エラーが発生すると、画面上に赤い<strong>「もう一回やるときの手順」</strong>カードが自動で表示されます。あわせて以下も参考にしてください。
+    </p>
+
+    <table>
+      <tr>
+        <th style="width: 30%;">症状</th>
+        <th>試してほしい対処法</th>
+      </tr>
+      <tr>
+        <td><strong>NFCリーダー認識が「NG」のまま</strong></td>
+        <td>
+          ① PaSoRi RC-S300 を USBハブではなく <strong>PC本体のUSBポートに直挿し</strong> してください。<br />
+          ② 画面右上の「リーダー再検出」ボタンを押してください。
+        </td>
+      </tr>
+      <tr>
+        <td><strong>キーホルダー認識が「NG」またはリーダーのLED点滅が終わらない</strong></td>
+        <td>
+          ① キーホルダーをリーダーの<strong>下端にあわせて</strong>置き直してください。<br />
+          ② 0mm でベタ付けすると電波が乱れる場合があります。リーダーとキーホルダーの間に<strong>名刺や厚紙を 1〜3 枚挟んで少し浮かせる</strong>とピタッと安定することがあります。<br />
+          ③ 金属製の机やノートPCの上を避け、下に本やノートを1冊敷いてみてください。
+        </td>
+      </tr>
+      <tr>
+        <td><strong>転送が途中で止まった／開始直後にエラーになる</strong></td>
+        <td>
+          ① キーホルダーをリーダーから<strong>5cm以上しっかり離して 2〜3 秒待つ</strong>（内部状態のリセット）。<br />
+          ② もう一度置き直し、両方が「OK」になったら転送を押してください。<br />
+          ③ 改善しない場合は、リーダーの USB ケーブルを一度抜いて挿し直してください。
+        </td>
+      </tr>
+      <tr>
+        <td><strong>「他のアプリがNFCリーダーを使用中です」と出る</strong></td>
+        <td>
+          マイナンバーカード関連ソフトや他の IC カード読み取りアプリが裏で動いている可能性があります。それらを閉じてから再試行してください。
+        </td>
+      </tr>
+      <tr>
+        <td><strong>実物の色味がパソコン画面と少し違う</strong></td>
+        <td>
+          6色E-Inkパネルは紙に近い落ち着いた発色になります。「画像編集」タブの<strong>「E-ink鮮やか」</strong>プリセットや彩度スライダーを上げたり、ディザリングを「Floyd-Steinberg」と「Atkinson」で切り替えてお試しください。
+        </td>
+      </tr>
+    </table>
+
+    <h2>5. 安全性・プライバシーについて</h2>
+    <ul>
+      <li>本ツールは外部サーバーとの通信を一切行いません（パソコン内部の <code>127.0.0.1</code> のみで動作します）。</li>
+      <li>編集した画像やキーホルダーの個体識別子候補（<code>C1</code>）が外部へ送信・保存されることはありません。</li>
+    </ul>
+
+    <h2>6. 開発・配布者 ＆ お問い合わせ</h2>
+    <div class="box box-info" style="margin-bottom: 8px;">
+      <div class="box-title">開発・配布：H/de.(LOOPCUBE/TECHNOJAPAN)</div>
+      <ul style="margin: 0;">
+        <li><strong>公式サイト</strong>：<a href="https://technojapan.net/" style="color:#1d4ed8;">https://technojapan.net/</a></li>
+        <li><strong>X (旧Twitter)</strong>：<strong>@hide_loopcube</strong>（<a href="https://x.com/hide_loopcube" style="color:#1d4ed8;">https://x.com/hide_loopcube</a>）</li>
+        <li>本ツールに関するお問い合わせは、公式サイトのお問い合わせフォームまたは X にてご連絡ください（<strong>X へのリプライや DM が一番早くお返事できます</strong>）。</li>
+        <li><strong>パソリ（RC-S300）以外の NFC リーダーで動作した／動かなかった等のご連絡も大変うれしいです！</strong>ぜひお気軽にお知らせください。</li>
+      </ul>
+    </div>
+
+    <h2>7. ライセンス・参考資料・免責事項</h2>
+    <div class="box box-info">
+      <ul style="margin: 0; font-size: 8.6pt;">
+        <li><strong>ライセンス</strong>：MIT License（ソースコード・最新版は GitHub <code>technojapan/eink-key-editer</code> にて公開）。</li>
+        <li><strong>参考・謝辞</strong>：NFC 通信プロトコル実装および検証設計は、showyou 氏（Zenn 記事 / MIT License 公開実装）および redphx 氏（<code>redphx/dithr</code>）の公開知見を参考にしています。</li>
+        <li><strong>免責事項</strong>：本ツールは非公式の勝手アプリです。メーカー・販売元（XYZA社）および販売店（家電のケンちゃん等）とは一切関係なく、サポート対象外となります。利用者の自己責任でご利用ください。</li>
+      </ul>
+    </div>
+
+    <div class="page-footer">
+      <span>E-Ink key editer v1.0.2 取扱説明書</span>
+      <span>5 / 5</span>
+    </div>
+  </section>
+
+</body>
+</html>

@@ -37,7 +37,8 @@
 ## 使い方
 
 ### 方法A: リリース版アプリを使う（Python 不要）
-[Releases](../../releases) からお使いのOS向けのファイルを取得して起動します：
+[Releases](../../releases) または [BOOTH（無料配布ページ・説明書同梱）](https://technojapan.booth.pm/items/9495283) からお使いのOS向けのファイルを取得して起動します：
+* **取扱説明書（PDF）**: [E-Ink_key_editer_manual_v1.0.2.pdf](docs/manual/E-Ink_key_editer_manual_v1.0.2.pdf)
 * **Windows**: `E-Ink-key-editer-windows.exe` をダブルクリック
   * 初回に SmartScreen の警告が出た場合は「詳細情報」→「実行」で起動できます。
 * **macOS (Apple Silicon)**: `E-Ink-key-editer-macos-arm64.zip` を解凍し、`E-Ink key editer.app` を起動
@@ -115,6 +116,14 @@ git push origin v1.0.0
 * **メーカー・販売店サポート対象外**: 本ツールの利用によって生じたいかなる不具合・故障・データ消失・損害についても、メーカー・販売店および本ツール開発者は一切の責任を負いかねます。本ツールに関してメーカーや販売店へお問い合わせいただくことはお控えください。
 * 転送を実行するとキーホルダーの現在の表示は上書きされます（元の画像のバックアップ・復元機能はありません）。
 * 所有または操作権限のあるデバイスに対してのみ、**すべて利用者の自己責任**でご利用ください。
+
+## 開発・配布者・お問い合わせ
+* **開発・配布**: **H/de.(LOOPCUBE/TECHNOJAPAN)**
+* **公式サイト**: [https://technojapan.net/](https://technojapan.net/)
+* **X (旧Twitter)**: [@hide_loopcube](https://x.com/hide_loopcube)
+
+本ツールに関するお問い合わせは、公式サイトのお問い合わせフォームまたは X にてご連絡ください（**X へのリプライや DM が一番早くお返事できます**）。
+また、**Sony PaSoRi（RC-S300）以外の NFC リーダーで動作した／動かなかった等のご報告も大歓迎です！** GitHub の Issues や X からぜひお知らせください。
 
 ## 参考・謝辞
 本ツールの NFC 通信プロトコル実装および検証設計は、以下の公開記事・オープンソース実装の知見を参考にしています。公開してくださった開発者の皆さまに感謝いたします。
